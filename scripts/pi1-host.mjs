@@ -41,6 +41,7 @@ try {
   const ui = { ...session.extensionRunner.createContext().ui, theme: session.extensionRunner.createContext().ui.theme, notify() {}, getEditorComponent: () => factory, setEditorComponent: f => { factory = f; }, custom: async create => { customCalls++; const c = create({ requestRender() {}, terminal: { rows: 30, columns: 80 } }, session.extensionRunner.createContext().ui.theme, {}, () => {}); c.focused = true; for (const width of [30, 80]) { c.invalidate(); const lines = c.render(width); assert(Array.isArray(lines)); for (const line of lines) assert(visibleWidth(line) <= width, `custom UI overflow at ${width}`); } c.dispose?.(); return undefined; } };
   session.extensionRunner.setUIContext(ui, 'tui');
   await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+  await session.extensionRunner.emitResourcesDiscover(root, 'reload');
   assert.equal(typeof factory, 'function');
   assert(owned.handlers.has('session_shutdown'));
   const { KeybindingsManager } = await import(pathToFileURL(join(sdk.getPackageDir(), 'dist/core/keybindings.js')).href);

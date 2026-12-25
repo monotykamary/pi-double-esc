@@ -12,16 +12,16 @@ async function loadExtension(): Promise<(pi: any) => void> {
 }
 
 describe("extension registration", () => {
-  it("registers a session_start handler", async () => {
+  it("registers a resources_discover handler", async () => {
     const factory = await loadExtension();
     const pi = createMockPi();
     factory(pi as any);
 
-    const handler = getHandler(pi, "session_start");
+    const handler = getHandler(pi, "resources_discover");
     expect(handler).toBeDefined();
   });
 
-  it("calls setEditorComponent on session_start", async () => {
+  it("calls setEditorComponent on resources_discover", async () => {
     const factory = await loadExtension();
     const pi = createMockPi();
     const setEditorComponent = vi.fn();
@@ -34,7 +34,7 @@ describe("extension registration", () => {
 
     factory(pi as any);
 
-    const handler = getHandler(pi, "session_start");
+    const handler = getHandler(pi, "resources_discover");
     expect(handler).toBeDefined();
     await handler!({}, ctx);
 
@@ -68,7 +68,7 @@ describe("extension registration", () => {
     });
 
     factory(pi as any);
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
 
     expect(installedEditorFactory).toBeDefined();
     const installedEditor = installedEditorFactory!(
@@ -90,7 +90,35 @@ describe("extension registration", () => {
     expect(handleInput).toHaveBeenCalledWith("\x1b");
   });
 
-  it("does not stack decorators when session_start fires again", async () => {
+  it("decorates an editor that an extension loaded later installs", async () => {
+    const pi = createMockPi();
+    (await loadExtension())(pi as any);
+    const laterInput = vi.fn();
+    const laterEditor = { handleInput: laterInput, render: () => ["─".repeat(80)] };
+    pi.on("session_start", (_event, ctx) => ctx.ui.setEditorComponent(() => laterEditor as any));
+    let editorFactory: ((...args: any[]) => any) | undefined;
+    const ctx = makeCtx({
+      ui: {
+        getEditorComponent: () => editorFactory,
+        setEditorComponent: (next: typeof editorFactory) => { editorFactory = next; },
+        theme: { fg: (_key: string, value: string) => value },
+      },
+    });
+
+    // Pi runs every session_start handler, in load order, before any resources_discover handler.
+    for (const event of ["session_start", "resources_discover"]) {
+      for (const handler of pi._eventHandlers.get(event) ?? []) await handler({}, ctx);
+    }
+    const editor = editorFactory!({ requestRender: vi.fn() }, {}, {});
+
+    editor.handleInput("\x1b");
+    expect(laterInput).not.toHaveBeenCalled();
+    expect(editor.render(80)[0]).toContain("esc again to abort");
+    editor.handleInput("\x1b");
+    expect(laterInput).toHaveBeenCalledOnce();
+  });
+
+  it("does not stack decorators when resources_discover fires again", async () => {
     const factory = await loadExtension();
     const pi = createMockPi();
     let installedEditorFactory: ((...args: any[]) => unknown) | undefined;
@@ -106,7 +134,7 @@ describe("extension registration", () => {
     });
 
     factory(pi as any);
-    const handler = getHandler(pi, "session_start")!;
+    const handler = getHandler(pi, "resources_discover")!;
 
     await handler({}, ctx);
     const firstInstalled = installedEditorFactory;

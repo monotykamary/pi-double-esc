@@ -12,7 +12,7 @@
  *   - Escape works normally (immediate) — no debounce applied
  *
  * Autocomplete dismissal always works on single Escape (handled by the current editor).
- * The extension decorates an editor installed earlier instead of replacing it.
+ * The extension decorates the editor other extensions installed instead of replacing it.
  *
  * The debounce timeout defaults to 1500ms and can be configured via
  * the PI_DOUBLE_ESC_MS environment variable.
@@ -127,7 +127,7 @@ function decorateDoubleEscapeEditor(
   return editor;
 }
 
-// Marks the factory this extension installs. Repeated session_start events
+// Marks the factory this extension installs. Repeated resources_discover events
 // (reload, new session, resume) must reuse it instead of stacking a second
 // decorator: the outer copy would swallow the first Escape and the inner one
 // would then show the hint again instead of aborting.
@@ -165,7 +165,8 @@ export default function (pi: ExtensionAPI) {
   let installed: DecoratedEditorFactory | undefined;
   let previous: EditorFactory | undefined;
   const factoryStates: { active: boolean; original?: EditorFactory }[] = [];
-  pi.on("session_start", (_event, ctx) => {
+  // Pi fires this after every session_start handler, so an editor that a later extension installs is decorated too.
+  pi.on("resources_discover", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
     const previousEditorFactory = unwrapEditorFactory(ctx.ui.getEditorComponent()) as DecoratedEditorFactory | undefined;
     if (hasDoubleEscape(previousEditorFactory)) return;

@@ -16,7 +16,7 @@ describe("Pi 1.10.0 editor lifecycle", () => {
     let factory: any = previous;
     const ctx = makeCtx({ ui: { getEditorComponent: () => factory, setEditorComponent: (f: any) => { factory = f; }, theme: { fg: (_: string, s: string) => s } } });
     extension(pi);
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
     factory({ requestRender() {} }, {}, {});
     editor.handleInput("\x1b");
     expect(input).toHaveBeenCalledOnce();
@@ -32,7 +32,7 @@ describe("Pi 1.10.0 editor lifecycle", () => {
     expect(editor.handleInput).toBe(input);
     expect(editor.render).toBe(render);
     await getHandler(pi, "session_shutdown")!({}, ctx);
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
     factory({ requestRender() {} }, {}, {});
     editor.handleInput("\x1b");
     expect(input).toHaveBeenCalledOnce();
@@ -45,13 +45,13 @@ describe("Pi 1.10.0 editor lifecycle", () => {
     let factory: any = base;
     const ctx = makeCtx({ ui: { getEditorComponent: () => factory, setEditorComponent: (f: any) => { factory = f; }, theme: { fg: (_: string, s: string) => s } } });
     extension(pi);
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
     const installed = factory;
     const patch = Symbol.for("pi.editor-factory.patch.v1");
     const outer: any = (...args: any[]) => installed(...args);
     const state = { active: true, original: installed };
     outer[patch] = state; factory = outer;
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
     expect(factory).toBe(outer);
     const retained = factory({ requestRender() {} }, {}, {});
     retained.handleInput("\x1b");
@@ -63,7 +63,7 @@ describe("Pi 1.10.0 editor lifecycle", () => {
     expect(factory).toBe(outer);
     expect(installed[patch].active).toBe(false);
     state.active = false;
-    await getHandler(pi, "session_start")!({}, ctx);
+    await getHandler(pi, "resources_discover")!({}, ctx);
     expect(factory[patch].original).toBe(base);
     await getHandler(pi, "session_shutdown")!({}, ctx);
     expect(factory).toBe(base);
@@ -71,7 +71,7 @@ describe("Pi 1.10.0 editor lifecycle", () => {
   it.each(["rpc", "json", "sdk"])("does not decorate %s", async (mode) => {
     const pi = createMockPi(); const setEditorComponent = vi.fn();
     extension(pi);
-    await getHandler(pi, "session_start")!({}, makeCtx({ mode, ui: { setEditorComponent } }));
+    await getHandler(pi, "resources_discover")!({}, makeCtx({ mode, ui: { setEditorComponent } }));
     expect(setEditorComponent).not.toHaveBeenCalled();
   });
 });
